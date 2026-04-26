@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>1 Million Checkboxes</title>
+</head>
+<style>
+    body {
+        background: linear-gradient(135deg, #0f0f0f 0%, #1a1a1a 50%, #0f0f0f 100%);
+        color: #ffffff;
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        margin: 0;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-height: 100vh;
+    }
+
+    h1 {
+        text-align: center;
+        margin-bottom: 30px;
+        font-size: 2.5em;
+        text-shadow: 0 0 15px rgba(255, 255, 255, 0.7), 0 0 30px rgba(255, 255, 255, 0.4);
+        background: linear-gradient(45deg, #ffffff, #cccccc);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+    }
+
+    #container {
+        display: grid;
+        grid-template-columns: repeat(10, 1fr);
+        gap: 15px;
+        max-width: 600px;
+        margin: 0 auto;
+        padding: 20px;
+        background: rgba(255, 255, 255, 0.05);
+        border-radius: 15px;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    input[type="checkbox"] {
+        appearance: none;
+        width: 30px;
+        height: 30px;
+        background-color: #333333;
+        border: 2px solid #555555;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        position: relative;
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+    }
+
+    input[type="checkbox"]:hover {
+        background-color: #444444;
+        border-color: #777777;
+        transform: scale(1.1);
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+    }
+
+    input[type="checkbox"]:checked {
+        background-color: #4CAF50;
+        border-color: #4CAF50;
+        box-shadow: 0 0 15px rgba(76, 175, 80, 0.6), 0 4px 10px rgba(0, 0, 0, 0.4);
+        animation: checkPulse 0.5s ease;
+    }
+
+    input[type="checkbox"]:checked::after {
+        content: '✓';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        color: white;
+        font-size: 18px;
+        font-weight: bold;
+    }
+
+    @keyframes checkPulse {
+        0% {
+            transform: scale(1);
+        }
+
+        50% {
+            transform: scale(1.2);
+        }
+
+        100% {
+            transform: scale(1);
+        }
+    }
+</style>
+
+<body>
+    <h1>1 Million Checkboxes</h1>
+    <div id="container"></div>
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        const container = document.getElementById('container');
+        const CHECKBOX_COUNT = 100;
+
+        socket.on('server:checkbox:change', (data) => {
+            console.log(`Socker Server Event`, data);
+            const { index, checked } = data
+
+            const input = document.getElementById(`checkbox-${index}`);
+            if (input) {
+                input.checked = checked
+            }
+        })
+
+        window.addEventListener('load', async () => {
+            const response = await fetch('/checkboxes', { method: 'GET' })
+            const data = await response.json()
+
+            if (data && data.checkboxes) {
+                data.checkboxes.forEach((serverValue, index) => {
+                    const input = document.createElement('input');
+                    input.type = 'checkbox';
+                    input.id = `checkbox-${index}`
+                    input.checked = serverValue
+
+                    input.addEventListener('change', (event) => {
+                        const checked = event.currentTarget.checked;
+                        console.log('checkbox Changed', { index, checked });
+                        socket.emit('client:checkbox:change', { index, checked })
+                    })
+                    container.appendChild(input)
+                })
+            }
+        })
+    </script>
+</body>
+
+</html>
