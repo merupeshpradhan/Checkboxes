@@ -26,6 +26,16 @@ async function main() {
     }
   });
 
+  const getOrInitializeState = async () => {
+    const existingState = await redis.get(CHECKBOX_STATE_KEY);
+    if (existingState) return JSON.parse(existingState);
+
+    // If no state exists, create, save, and return the default
+    const initialState = new Array(CHECKBOX_SIZE).fill(false);
+    await redis.set(CHECKBOX_STATE_KEY, JSON.stringify(initialState));
+    return initialState;
+  };
+
   // Socket IO Handler
   io.on("connection", (socket) => {
     console.log(`Socket connected`, { id: socket.id });
@@ -33,18 +43,13 @@ async function main() {
     socket.on("client:checkbox:change", async (data) => {
       console.log(`[socket:${socket.id}:client:checkbox:change]`, data);
 
-      const existingState = await redis.get(CHECKBOX_STATE_KEY);
+      const remoteData = getOrInitializeState();
 
-      if (existingState) {
-        const remoteData = JSON.parse(existingState);
-        remoteData[data.index] = data.checked;
-        await redis.set(CHECKBOX_STATE_KEY, JSON.stringify(remoteData));
-      } else {
-        await redis.set(
-          CHECKBOX_STATE_KEY,
-          JSON.stringify(new Array(CHECKBOX_SIZE).fill(false)),
-        );
-      }
+      remoteData[data.index] = data.checked;
+
+      await redis.set(CHECKBOX_STATE_KEY, JSON.stringify(remoteData));
+
+      await redis.set(CHECKBOX_STATE_KEY, JSON.stringify(remoteData));
 
       await publisher.publish(
         "internal-server:checkbox:change",
@@ -60,12 +65,8 @@ async function main() {
   });
 
   app.get("/checkboxes", async (req, res) => {
-    const existingState = await redis.get(CHECKBOX_STATE_KEY);
-    if (existingState) {
-      const remoteData = JSON.parse(existingState);
-      return res.json({ checkboxes: remoteData });
-    }
-    return res.json({ checkboxes: new Array(CHECKBOX_SIZE).fill(false) });
+    const checkboxes = await getOrInitializeState();
+    res.json({ checkboxes });
   });
 
   server.listen(PORT, () => {
