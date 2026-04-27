@@ -95,6 +95,27 @@
             transform: scale(1);
         }
     }
+
+    .notification {
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        background: rgba(255, 0, 0, 0.9);
+        color: white;
+        padding: 15px 20px;
+        border-radius: 8px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        z-index: 1000;
+        max-width: 300px;
+        opacity: 0;
+        transform: translateX(100%);
+        transition: all 0.3s ease;
+    }
+
+    .notification.show {
+        opacity: 1;
+        transform: translateX(0);
+    }
 </style>
 
 <body>
@@ -106,6 +127,11 @@
         const container = document.getElementById('container');
         const CHECKBOX_COUNT = 100;
 
+        socket.on('server:error', (data) => {
+            const errorMessage = data.error;
+            showNotification(errorMessage);
+        })
+
         socket.on('server:checkbox:change', (data) => {
             console.log(`Socker Server Event`, data);
             const { index, checked } = data
@@ -115,6 +141,26 @@
                 input.checked = checked
             }
         })
+
+        function showNotification(message) {
+            const notification = document.createElement('div');
+            notification.className = 'notification';
+            notification.innerHTML = '⚠️ ' + message;
+            document.body.appendChild(notification);
+
+            setTimeout(() => {
+                notification.classList.add('show');
+            }, 100);
+
+            setTimeout(() => {
+                notification.classList.remove('show');
+                setTimeout(() => {
+                    if (document.body.contains(notification)) {
+                        document.body.removeChild(notification);
+                    }
+                }, 300);
+            }, 2000);
+        }
 
         window.addEventListener('load', async () => {
             const response = await fetch('/checkboxes', { method: 'GET' })
